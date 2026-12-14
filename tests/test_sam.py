@@ -159,6 +159,18 @@ def test_search_retries_504_then_succeeds(mocker, api_client, mock_sleep):
     assert [c.args[0] for c in mock_sleep.call_args_list] == [10, 4]
 
 
+def test_search_retries_403_then_succeeds(mocker, api_client, mock_sleep):
+    mock_search = mocker.patch(
+        "client.SamApi.search", side_effect=[http_error(403), empty_response()]
+    )
+
+    result = sam.search(api_client, "test-api-key", "02/24/2024", CRITERIA)
+
+    assert result == []
+    assert mock_search.call_count == 2
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [10, 4]
+
+
 def test_search_gives_up_after_two_retries(mocker, api_client, mock_sleep):
     mock_search = mocker.patch(
         "client.SamApi.search", side_effect=[http_error(504)] * 3
@@ -180,7 +192,7 @@ def test_search_gives_up_after_two_retries(mocker, api_client, mock_sleep):
     assert [c.args[0] for c in mock_sleep.call_args_list] == [10, 30]
 
 
-@pytest.mark.parametrize("status", [400, 403])
+@pytest.mark.parametrize("status", [400, 401, 404])
 def test_search_does_not_retry_client_errors(mocker, api_client, mock_sleep, status):
     mock_search = mocker.patch("client.SamApi.search", side_effect=http_error(status))
 
@@ -241,12 +253,13 @@ def test_search_rejects_unknown_criteria(api_client, mock_sleep):
 
 def test_search_error_keeps_http_reason(mocker, api_client, mock_sleep):
     error = ApiException(status=403, reason="Forbidden")
-    mocker.patch("client.SamApi.search", side_effect=error)
+    mock_search = mocker.patch("client.SamApi.search", side_effect=[error] * 3)
 
     with pytest.raises(sam.SamSearchError) as raised:
         sam.search(api_client, "test-api-key", "02/24/2024", CRITERIA)
 
     assert (raised.value.status, raised.value.reason) == (403, "Forbidden")
+    assert mock_search.call_count == 3
 
 
 def test_search_error_has_no_reason_without_http_response(
