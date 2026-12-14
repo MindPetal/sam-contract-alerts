@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 # Retry transient SAM.gov failures.
 RETRY_DELAYS = (10, 30)
-RETRY_STATUSES = {429, 500, 502, 503, 504}
+RETRY_STATUSES = {403, 429, 500, 502, 503, 504}
 MAX_RETRY_AFTER = 120
 
 # Seconds to connect, and to wait for a response, on each attempt
